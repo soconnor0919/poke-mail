@@ -340,9 +340,12 @@ def build_search_criteria(
     if subject:
         criteria.extend(["SUBJECT", subject])
     if since:
-        criteria.extend(["SINCE", date.fromisoformat(since)])
+        # Handle full ISO timestamps (YYYY-MM-DDTHH:MM:SS) by taking only the date part
+        date_str = since[:10] if len(since) > 10 else since
+        criteria.extend(["SINCE", date.fromisoformat(date_str)])
     if before:
-        criteria.extend(["BEFORE", date.fromisoformat(before)])
+        date_str = before[:10] if len(before) > 10 else before
+        criteria.extend(["BEFORE", date.fromisoformat(date_str)])
     if not criteria:
         criteria = ["ALL"]
     return criteria
@@ -492,10 +495,10 @@ async def watch_folder(
                     continue
 
                 raw_messages = await asyncio.to_thread(
-                    client.fetch, new_uids, ["RFC822.PEEK"]
+                    client.fetch, new_uids, ["BODY.PEEK[]"]
                 )
                 for uid, data in raw_messages.items():
-                    raw = data.get(b"RFC822.PEEK", b"")
+                    raw = data.get(b"BODY[]", b"")
                     if not raw:
                         continue
                     email_data = parse_email_message(raw)
@@ -539,9 +542,9 @@ async def _poll_folder(
         try:
             uids = await asyncio.to_thread(client.search, ["UNSEEN"])
             if uids:
-                raw_messages = await asyncio.to_thread(client.fetch, uids, ["RFC822.PEEK"])
+                raw_messages = await asyncio.to_thread(client.fetch, uids, ["BODY.PEEK[]"])
                 for uid, data in raw_messages.items():
-                    raw = data.get(b"RFC822.PEEK", b"")
+                    raw = data.get(b"BODY[]", b"")
                     if not raw:
                         continue
                     email_data = parse_email_message(raw)
@@ -727,10 +730,11 @@ async def read_email(
         client = get_imap_client(acc)
         try:
             client.select_folder(folder, readonly=True)
-            data = client.fetch([uid], ["RFC822.PEEK"])
+            # Use BODY.PEEK[] for compatibility with more IMAP servers and to prevent auto-seen
+            data = client.fetch([uid], ["BODY.PEEK[]"])
             if uid not in data:
                 return {"error": f"Email UID {uid} not found in {folder}"}
-            return parse_email_message(data[uid][b"RFC822.PEEK"])
+            return parse_email_message(data[uid][b"BODY[]"])
         finally:
             client.logout()
 
