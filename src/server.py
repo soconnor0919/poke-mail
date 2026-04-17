@@ -492,10 +492,10 @@ async def watch_folder(
                     continue
 
                 raw_messages = await asyncio.to_thread(
-                    client.fetch, new_uids, ["RFC822"]
+                    client.fetch, new_uids, ["RFC822.PEEK"]
                 )
                 for uid, data in raw_messages.items():
-                    raw = data.get(b"RFC822", b"")
+                    raw = data.get(b"RFC822.PEEK", b"")
                     if not raw:
                         continue
                     email_data = parse_email_message(raw)
@@ -539,9 +539,9 @@ async def _poll_folder(
         try:
             uids = await asyncio.to_thread(client.search, ["UNSEEN"])
             if uids:
-                raw_messages = await asyncio.to_thread(client.fetch, uids, ["RFC822"])
+                raw_messages = await asyncio.to_thread(client.fetch, uids, ["RFC822.PEEK"])
                 for uid, data in raw_messages.items():
-                    raw = data.get(b"RFC822", b"")
+                    raw = data.get(b"RFC822.PEEK", b"")
                     if not raw:
                         continue
                     email_data = parse_email_message(raw)
@@ -727,10 +727,10 @@ async def read_email(
         client = get_imap_client(acc)
         try:
             client.select_folder(folder, readonly=True)
-            data = client.fetch([uid], ["RFC822"])
+            data = client.fetch([uid], ["RFC822.PEEK"])
             if uid not in data:
                 return {"error": f"Email UID {uid} not found in {folder}"}
-            return parse_email_message(data[uid][b"RFC822"])
+            return parse_email_message(data[uid][b"RFC822.PEEK"])
         finally:
             client.logout()
 
